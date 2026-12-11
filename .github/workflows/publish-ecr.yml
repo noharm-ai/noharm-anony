@@ -2,8 +2,9 @@ name: Publish ECR image
 
 # Publica a imagem do anony no ECR privado da NoHarm — mesmo repositório
 # compartilhado usado pelo noharm-tools/noharm-code (repo noharm-cli),
-# integracao-mv e getname, diferenciada por tag: `main` -> `anony-latest`,
-# qualquer outro branch -> `anony-develop`.
+# integracao-mv e getname, diferenciada por tag: `main` -> `anony-latest`.
+# Credencial via OIDC: a role do secret AWS_ROLE_ARN só aceita a `main`, então
+# um dispatch de outro branch falha no login e não publica (`anony-develop`).
 on:
   push:
     branches: ["main"]
@@ -22,6 +23,9 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     # Fork não tem os secrets e falharia no login — e não deveria publicar de
     # qualquer forma. O nome tem de ser o do repositório de verdade: com
     # `noharm-ai/anony` a condição nunca casava e o job saía `skipped` em todo
@@ -31,10 +35,9 @@ jobs:
       - uses: actions/checkout@ee0669bd1cc54295c223e0bb666b733df41de1c5 # v2
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@5fd3084fc36e372ff1fff382a39b10d03659f355 # v2
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: sa-east-1
 
       - name: Login to Amazon ECR
